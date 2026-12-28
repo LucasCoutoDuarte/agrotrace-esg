@@ -5,6 +5,10 @@ import static br.com.agrotrace.compliance.LotFixtures.CREATED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,6 +36,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Mesmos cenários executados no H2 e no PostgreSQL pelas subclasses. */
@@ -51,6 +57,9 @@ abstract class ComplianceFlowScenarios {
     @Autowired
     JdbcTemplate jdbc;
     @Autowired
+    MockMvc anonymous;
+    @Autowired
+    WebApplicationContext context;
     MockMvc mvc;
 
     @BeforeEach
@@ -59,6 +68,12 @@ abstract class ComplianceFlowScenarios {
         jdbc.execute("DELETE FROM invoice_status");
         jdbc.execute("DELETE FROM lot_events");
         jdbc.execute("DELETE FROM processed_events");
+    }
+
+    @BeforeEach
+    void signIn() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
+                .defaultRequest(get("/").with(user("ana")).with(csrf())).build();
     }
 
     @Test
@@ -166,6 +181,7 @@ abstract class ComplianceFlowScenarios {
         revoke(code, 409);
         mvc.perform(get("/api/v1/compliance/certificates/{code}", code))
                 .andExpect(jsonPath("$.status").value("REVOKED"))
+                .andExpect(jsonPath("$.revokedBy").value("ana"))
                 .andExpect(jsonPath("$.revocationReason").value("Erro cadastral"));
         issue(lotId, 201);
         mvc.perform(get("/api/v1/compliance/lots/{id}/certificates", lotId))
@@ -210,7 +226,7 @@ abstract class ComplianceFlowScenarios {
 
     private void revoke(String code, int expectedStatus) throws Exception {
         mvc.perform(post("/api/v1/compliance/certificates/{code}/revoke", code).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"actorId\":\"ana\",\"reason\":\"Erro cadastral\"}")).andExpect(status().is(expectedStatus));
+                .content("{\"reason\":\"Erro cadastral\"}")).andExpect(status().is(expectedStatus));
     }
 
     private static FiscalInvoiceValidated validated(NfeStatus status, Instant at) {
@@ -219,5 +235,29 @@ abstract class ComplianceFlowScenarios {
 
     private static Message message(Object event) {
         return new Message(ContractJson.canonical(event).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void onlyTheCertificateLookupIsPublic() throws Exception {
+        List<LotEventEnvelope> events = LotFixtures.compliantLot();
+        deliver(events);
+        UUID lotId = events.getFirst().aggregateId();
+        String code = issue(lotId, 201);
+
+        anonymous.perform(get("/api/v1/compliance/certificates/{code}", code)).andExpect(status().isOk());
+        anonymous.perform(get("/api/v1/compliance/lots/{id}/certificates", lotId)).andExpect(status().isUnauthorized());
+        anonymous.perform(post("/api/v1/compliance/lots/{id}/evaluate", lotId).with(csrf()))
+                .andExpect(status().isUnauthorized());
+        anonymous.perform(post("/api/v1/compliance/lots/{id}/certificate", lotId).with(csrf()))
+                .andExpect(status().isUnauthorized());
+        anonymous.perform(post("/api/v1/compliance/certificates/{code}/revoke", code).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"x\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/compliance/certificates/{code}", code)).andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        revoke(code, 200);
+        anonymous.perform(get("/api/v1/compliance/certificates/{code}", code))
+                .andExpect(jsonPath("$.revocationReason").value("Erro cadastral"))
+                .andExpect(jsonPath("$.revokedBy").value(nullValue()));
     }
 }

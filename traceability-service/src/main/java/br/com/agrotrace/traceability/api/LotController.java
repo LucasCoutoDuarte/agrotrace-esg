@@ -12,8 +12,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -46,16 +46,17 @@ public class LotController {
     }
 
     @PostMapping
-    public ResponseEntity<EventReceipt> create(@Valid @RequestBody CreateLotRequest request) {
-        EventReceipt receipt = EventReceipt.of(lots.create(request.lot(), request.actorId()));
+    public ResponseEntity<EventReceipt> create(@Valid @RequestBody CreateLotRequest request, Principal user) {
+        EventReceipt receipt = EventReceipt.of(lots.create(request.lot(), user.getName()));
         return ResponseEntity.created(URI.create("/api/v1/lots/" + receipt.lotId() + "/timeline")).body(receipt);
     }
 
     @PostMapping("/{lotId}/events")
     @ResponseStatus(HttpStatus.CREATED)
-    public EventReceipt record(@PathVariable UUID lotId, @Valid @RequestBody RecordEventRequest request) {
+    public EventReceipt record(@PathVariable UUID lotId, @Valid @RequestBody RecordEventRequest request,
+            Principal user) {
         return EventReceipt.of(lots.record(lotId, payloadReader.read(request.eventType(), request.payload()),
-                request.actorId(), request.expectedVersion()));
+                user.getName(), request.expectedVersion()));
     }
 
     @GetMapping("/{lotId}/timeline")
@@ -69,11 +70,10 @@ public class LotController {
         return lots.verifyIntegrity(lotId);
     }
 
-    public record CreateLotRequest(@NotBlank @Size(max = 100) String actorId, @NotNull @Valid LotCreated lot) {
+    public record CreateLotRequest(@NotNull @Valid LotCreated lot) {
     }
 
     public record RecordEventRequest(
-            @NotBlank @Size(max = 100) String actorId,
             @NotBlank @Schema(example = "HarvestRecorded") String eventType,
             @Schema(description = "Versão do lote conhecida pelo cliente; se divergir da atual, a resposta é 409")
             Long expectedVersion,

@@ -1,6 +1,9 @@
 package br.com.agrotrace.fiscal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,6 +24,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Mesmos cenários executados no H2 e no PostgreSQL pelas subclasses. */
@@ -30,6 +35,9 @@ import org.springframework.test.web.servlet.ResultActions;
 abstract class NfeFlowScenarios {
 
     @Autowired
+    MockMvc anonymous;
+    @Autowired
+    WebApplicationContext context;
     MockMvc mvc;
     @Autowired
     NfeRecordRepository records;
@@ -40,6 +48,12 @@ abstract class NfeFlowScenarios {
     void cleanDatabase() {
         records.deleteAll();
         outbox.deleteAll();
+    }
+
+    @BeforeEach
+    void signIn() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
+                .defaultRequest(get("/").with(user("ana")).with(csrf())).build();
     }
 
     @ParameterizedTest
@@ -79,5 +93,13 @@ abstract class NfeFlowScenarios {
     private ResultActions validate(String key) throws Exception {
         return mvc.perform(post("/api/v1/fiscal/nfe/validate").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"accessKey\":\"" + key + "\"}"));
+    }
+
+    @Test
+    void requiresLogin() throws Exception {
+        anonymous.perform(get("/api/v1/fiscal/nfe/{key}", TestKeys.AUTHORIZED)).andExpect(status().isUnauthorized());
+        anonymous.perform(post("/api/v1/fiscal/nfe/validate").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accessKey\":\"" + TestKeys.AUTHORIZED + "\"}")).andExpect(status().isUnauthorized());
+        assertThat(outbox.count()).isZero();
     }
 }

@@ -20,6 +20,7 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 | 12 | compliance-audit-service | [Certificado verificável](#12-certificado-verificável) | 3 |
 | 13 | infraestrutura | [Compose, imagens e CI](#13-compose-imagens-e-ci) | 4 |
 | 14 | web-app | [Painel em Angular](#14-painel-em-angular) | 5 |
+| 15 | acesso | [Login com usuário e senha](#15-login-com-usuário-e-senha) | 5 |
 
 ### shared-contracts
 
@@ -129,7 +130,16 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 - **Objetivo:** permitir o fluxo completo, do lote ao certificado, sem usar a API diretamente.
 - **Arquivos-chave:** `event-definitions.ts`, `event-form.ts`, `event-chain.ts`, `soil.ts`, `guilloche.ts`, `compliance-sync.ts`, `nginx.conf`.
 - **Decisão de implementação:** um único formulário é gerado a partir da definição de cada evento, que espelha `shared-contracts`. Como a conformidade recebe os eventos pelo RabbitMQ, `ComplianceSync` reavalia o lote até alcançar a versão gravada, com limite de tentativas. O nginx entrega o painel e repassa as APIs na mesma origem, o que dispensa CORS. A trilha é desenhada em SVG como um perfil de solo, com textura por tipo de evento e semente fixa, e a trama do certificado sai dos bytes do hash de verificação. O painel exigiu dois endpoints de leitura: a lista de lotes e os certificados de um lote.
-- **Como foi testada:** 29 testes no Vitest e o fluxo completo em um navegador real, com PostgreSQL e RabbitMQ, incluindo revogação e adulteração direta no banco.
+- **Como foi testada:** 34 testes no Vitest e o fluxo completo em um navegador real, com PostgreSQL e RabbitMQ, incluindo revogação e adulteração direta no banco.
+
+### Acesso
+
+#### 15. Login com usuário e senha
+
+- **Objetivo:** só pessoas autorizadas registram eventos, e o autor gravado na trilha é quem de fato entrou.
+- **Arquivos-chave:** `shared-security` (`ApiSecurity.java`, `SessionTokens.java`, `SessionFilter.java`), `traceability/access`, `V3__create_user_accounts.sql`, `session.ts`, `login.ts`, `users.ts`, `account.ts`.
+- **Decisão de implementação:** as contas ficam no `traceability-service`, e a sessão é um JWT assinado em cookie `HttpOnly`, que cada serviço confere sozinho. Assim a conformidade e o fiscal não dependem de outro serviço para responder. Em troca, uma conta desativada ainda vale até o fim do prazo do token, que por isso é de 15 minutos. O filtro de bearer token do Spring Security não foi usado porque dispensa a proteção contra CSRF, necessária quando a credencial vai em cookie. O contrato dos eventos não mudou: `actorId` passou a ser preenchido com o usuário da sessão.
+- **Como foi testada:** `SessionTokensTest` recusa sessão expirada, adulterada, sem assinatura ou assinada com outro segredo. `AccessFlowScenarios` faz o login real no H2 e no PostgreSQL e cobre CSRF, bloqueio por tentativas, papéis, desativação e troca de senha. Com os três serviços em execução, 20 tentativas simultâneas resultaram em 5 senhas conferidas e 15 bloqueios, e o tempo médio de resposta foi de 59 ms para usuário existente e 58 ms para inexistente.
 
 ## Principais dificuldades na criação
 
@@ -208,7 +218,7 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 - **Sintoma/Desafio:** a base OSV apontou falhas em Tomcat, Jackson, driver do PostgreSQL e cliente do RabbitMQ. Depois da atualização, surgiram três avisos novos, no Netty.
 - **Causa raiz verificada:** o `amqp-client` 5.39 passou a depender do Netty, e o Spring Boot 3.5.16 o rebaixava para a 4.1.135, que tem essas falhas.
 - **Solução adotada:** o `pom.xml` fixa o Netty na versão que o próprio cliente declara.
-- **Lição/Prevenção:** repetir a análise depois de atualizar. Restam sete avisos no Spring Framework 6.2 e no Spring Boot 3.5, sem correção gratuita nessa linha. Eles dependem de recursos que o projeto não usa (SSE, `XsltView`, WebFlux com Jetty, telas HTML, binding de formulário, Spring Security e Actuator). Eliminá-los exige migrar para o Spring Boot 4.
+- **Lição/Prevenção:** repetir a análise depois de atualizar. Restam sete avisos no Spring Framework 6.2 e no Spring Boot 3.5, sem correção gratuita nessa linha. Eles dependem de recursos que o projeto não usa (SSE, `XsltView`, WebFlux com Jetty, telas HTML, binding de formulário, Spring Security e Actuator). Eliminá-los exige migrar para o Spring Boot 4. Com a entrada do login, a análise foi repetida: o Spring Security 6.5.11 tem mais dois avisos na mesma condição, um em `ELRequestMatcher`, que o projeto não usa, e outro em comparações de texto cujo tempo varia.
 
 ### 12. Dois formulários do painel recarregavam a página
 
@@ -216,3 +226,10 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 - **Causa raiz verificada:** os formulários usavam `(ngSubmit)` sem `[formGroup]`. Só com `ReactiveFormsModule`, nenhuma diretiva assume o `<form>`, o evento nunca dispara e o navegador faz o envio nativo.
 - **Solução adotada:** os dois formulários foram ligados a um `FormGroup`. `forms.spec.ts` falhou antes da correção e passou depois.
 - **Lição/Prevenção:** a verificação precisa olhar para o lugar onde o resultado aparece, não para a página inteira.
+
+### 13. O token CSRF mudava a cada resposta
+
+- **Sintoma/Desafio:** o login funcionava no navegador, mas o roteiro com `curl` preparado para o CI recebeu 403 na primeira gravação depois de entrar.
+- **Causa raiz verificada:** o registro dos cookies mostrou um `XSRF-TOKEN` novo em toda resposta autenticada. Sem sessão no servidor, o Spring Security trata cada requisição como um login recém-feito e troca o token. O painel relê o cookie antes de cada chamada, o que escondia o problema, mas duas chamadas simultâneas ainda poderiam se cruzar e falhar.
+- **Solução adotada:** `ApiSecurity` desliga essa troca com `NullAuthenticatedSessionStrategy`. `theCsrfTokenStaysTheSameAcrossRequests` falhou antes da correção e passou depois.
+- **Lição/Prevenção:** testar a API com um cliente diferente do painel revela dependências que o navegador encobre.

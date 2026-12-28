@@ -7,6 +7,15 @@ export type EsgRule =
   | 'SOIL_CONSERVATION'
   | 'HARVEST_WITH_VALID_NFE';
 
+export type Role = 'ADMIN' | 'OPERATOR';
+
+export interface User {
+  username: string;
+  role: Role;
+  active: boolean;
+  createdAt: string;
+}
+
 export interface Lot {
   lotId: string;
   propertyName: string;

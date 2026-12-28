@@ -19,6 +19,7 @@
 
   <modules>
     <module>shared-contracts</module>
+    <module>shared-security</module>
     <module>traceability-service</module>
     <module>compliance-audit-service</module>
     <module>fiscal-integration-service</module>
@@ -52,6 +53,11 @@
         <version>${project.version}</version>
         <type>test-jar</type>
         <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>br.com.agrotrace</groupId>
+        <artifactId>shared-security</artifactId>
+        <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>org.springdoc</groupId>

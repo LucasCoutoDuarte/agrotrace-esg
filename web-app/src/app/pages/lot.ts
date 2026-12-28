@@ -19,11 +19,12 @@ import {
   Certificate,
   ChainVerification,
   ComplianceReport,
+  EventPayload,
   NfeRecord,
   Timeline,
 } from '../core/models';
 import { EventChain } from '../shared/event-chain';
-import { EventForm, EventSubmission } from '../shared/event-form';
+import { EventForm } from '../shared/event-form';
 import { Icon } from '../shared/icon';
 import { Tag } from '../shared/tag';
 
@@ -104,11 +105,10 @@ export class LotPage {
     this.actionError.set(null);
   }
 
-  protected record({ actorId, payload }: EventSubmission): Promise<void> {
+  protected record(payload: EventPayload): Promise<void> {
     return this.run('event', async () => {
       const lotId = this.lotId();
       await this.api.recordEvent(lotId, {
-        actorId,
         eventType: this.eventType(),
         expectedVersion: this.timeline()!.lot.version,
         payload,

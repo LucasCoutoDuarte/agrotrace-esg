@@ -1,6 +1,7 @@
 package br.com.agrotrace.traceability.api;
 
 import br.com.agrotrace.contracts.UnstorableTextException;
+import br.com.agrotrace.traceability.access.AccessException;
 import br.com.agrotrace.traceability.domain.DomainRuleViolationException;
 import br.com.agrotrace.traceability.store.ConcurrencyConflictException;
 import br.com.agrotrace.traceability.store.LotNotFoundException;
@@ -17,6 +18,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler
+    ProblemDetail handle(AccessException e) {
+        return ProblemDetail.forStatusAndDetail(e.getStatus(), e.getMessage());
+    }
 
     @ExceptionHandler
     ProblemDetail handle(LotNotFoundException e) {

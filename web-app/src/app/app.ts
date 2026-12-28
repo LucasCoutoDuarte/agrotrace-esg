@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Session } from './core/session';
 
 @Component({
   selector: 'app-root',
@@ -15,12 +16,29 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           AgroTrace ESG
         </a>
         <nav aria-label="Principal">
-          <a routerLink="/lotes" routerLinkActive="active" ariaCurrentWhenActive="page">Lotes</a>
+          @if (session.user()) {
+            <a routerLink="/lotes" routerLinkActive="active" ariaCurrentWhenActive="page">Lotes</a>
+          }
           <a routerLink="/certificados" routerLinkActive="active" ariaCurrentWhenActive="page"
             >Certificados</a
           >
-          <a routerLink="/nfe" routerLinkActive="active" ariaCurrentWhenActive="page">NF-e</a>
+          @if (session.user()) {
+            <a routerLink="/nfe" routerLinkActive="active" ariaCurrentWhenActive="page">NF-e</a>
+          }
+          @if (session.isAdmin()) {
+            <a routerLink="/usuarios" routerLinkActive="active" ariaCurrentWhenActive="page"
+              >Usuários</a
+            >
+          }
         </nav>
+        <div class="account">
+          @if (session.user(); as user) {
+            <a routerLink="/conta" title="Trocar senha">{{ user.username }}</a>
+            <button type="button" (click)="session.logout()">Sair</button>
+          } @else {
+            <a routerLink="/entrar" queryParamsHandling="preserve">Entrar</a>
+          }
+        </div>
       </div>
     </header>
     <main #main id="conteudo" tabindex="-1"><router-outlet /></main>
@@ -69,6 +87,38 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       border-bottom-color: var(--soil);
       color: var(--ink);
     }
+    .account {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-left: auto;
+    }
+    .account a,
+    .account button {
+      min-height: 2.5rem;
+      padding: 0.5rem 0;
+      border: 0;
+      background: none;
+      color: var(--ink-soft);
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .account a:hover,
+    .account button:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+    @media (max-width: 40rem) {
+      .account {
+        order: 1;
+      }
+      nav {
+        order: 2;
+        flex-basis: 100%;
+        gap: 1.25rem;
+      }
+    }
     main:focus {
       outline: none;
     }
@@ -84,4 +134,6 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     }
   `,
 })
-export class App {}
+export class App {
+  protected readonly session = inject(Session);
+}

@@ -29,3 +29,13 @@ spring:
           max-attempts: 5
           initial-interval: 1s
           multiplier: 2
+
+agrotrace:
+  auth:
+    secret: ${AUTH_SECRET}
+    secure-cookie: ${COOKIE_SECURE:true}
+
+springdoc:
+  swagger-ui:
+    csrf:
+      enabled: true

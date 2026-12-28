@@ -27,6 +27,9 @@ spring:
       mandatory: true
 
 agrotrace:
+  auth:
+    secret: ${AUTH_SECRET}
+    secure-cookie: ${COOKIE_SECURE:true}
   outbox:
     enabled: true
     poll-interval: 1s
@@ -39,3 +42,8 @@ agrotrace:
     retry-delay: 200ms
     circuit-failure-threshold: 3
     circuit-open-duration: 30s
+
+springdoc:
+  swagger-ui:
+    csrf:
+      enabled: true

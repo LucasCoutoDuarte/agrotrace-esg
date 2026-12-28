@@ -6,6 +6,8 @@ x-service-environment: &service-environment
   RABBITMQ_HOST: rabbitmq
   RABBITMQ_USER: ${RABBITMQ_USER:-agrotrace}
   RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no arquivo .env}
+  AUTH_SECRET: ${AUTH_SECRET:?defina AUTH_SECRET no arquivo .env}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
 
 x-service-defaults: &service-defaults
   restart: unless-stopped
@@ -75,6 +77,8 @@ services:
       <<: *service-environment
       DB_USER: traceability
       DB_PASSWORD: ${TRACEABILITY_DB_PASSWORD}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no arquivo .env}
     ports:
       - "127.0.0.1:8081:8081"
     healthcheck:

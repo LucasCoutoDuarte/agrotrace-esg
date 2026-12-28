@@ -1,10 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { EVENT_DEFINITIONS } from '../core/event-definitions';
-import { EventForm, EventSubmission } from './event-form';
+import { EventPayload } from '../core/models';
+import { EventForm } from './event-form';
 
 describe('EventForm', () => {
-  beforeEach(() => localStorage.clear());
-
   async function render(type: string) {
     const fixture = TestBed.createComponent(EventForm);
     fixture.componentRef.setInput(
@@ -12,7 +11,7 @@ describe('EventForm', () => {
       EVENT_DEFINITIONS.find((d) => d.type === type),
     );
     fixture.componentRef.setInput('submitLabel', 'Registrar evento');
-    const submissions: EventSubmission[] = [];
+    const submissions: EventPayload[] = [];
     fixture.componentInstance.submitted.subscribe((submission) => submissions.push(submission));
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
@@ -27,7 +26,7 @@ describe('EventForm', () => {
     await fixture.whenStable();
 
     expect(submissions).toEqual([]);
-    expect(element.querySelectorAll('.field-error').length).toBe(3);
+    expect(element.querySelectorAll('.field-error').length).toBe(2);
   });
 
   it.each(EVENT_DEFINITIONS.map((d) => d.type))(
@@ -40,10 +39,7 @@ describe('EventForm', () => {
 
       const fields = EVENT_DEFINITIONS.find((d) => d.type === type)!.fields;
       expect(submissions).toEqual([
-        {
-          actorId: 'Ana Souza',
-          payload: Object.fromEntries(fields.map((field) => [field.key, field.example])),
-        },
+        Object.fromEntries(fields.map((field) => [field.key, field.example])),
       ]);
     },
   );

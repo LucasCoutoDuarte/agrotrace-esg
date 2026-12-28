@@ -1,6 +1,7 @@
 # AgroTrace ESG
 
 [![CI](https://github.com/LucasCoutoDuarte/agrotrace-esg/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasCoutoDuarte/agrotrace-esg/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-7c2f17)](LICENSE)
 
 **Um lote de soja saiu da fazenda. Como provar que ele foi produzido sem trabalho infantil, com o solo conservado e os resíduos no lugar certo?**
 
@@ -8,7 +9,7 @@ O AgroTrace ESG registra cada etapa da safra em uma trilha que acusa qualquer al
 
 ![Trilha do lote desenhada como um perfil de solo, com uma camada por evento, ao lado dos cinco requisitos ESG atendidos](docs/images/trilha-do-lote.png)
 
-**Back-end:** Java 21, Spring Boot 3.5, PostgreSQL 16, RabbitMQ 3, Flyway<br>
+**Back-end:** Java 21, Spring Boot 3.5, Spring Security, PostgreSQL 16, RabbitMQ 3, Flyway<br>
 **Front-end:** Angular 22, TypeScript<br>
 **Qualidade e entrega:** JUnit, Testcontainers, Vitest, Docker Compose, GitHub Actions
 
@@ -53,6 +54,12 @@ Nesta tela, a colheita foi mudada de 48.000 para 58.000 kg direto no banco, com 
 A trama do topo é desenhada a partir do hash de verificação, então certificados diferentes têm desenhos diferentes. Se o certificado é revogado, ela perde a cor.
 
 <img src="docs/images/certificado.png" alt="Certificado válido com os requisitos atendidos e o hash de verificação" width="720">
+
+### Acesso com usuário e senha
+
+Cada pessoa entra com a própria conta, e é esse nome que fica gravado nos eventos. O administrador cria, desativa e redefine a senha das contas. Só a consulta de certificado é pública, para que um comprador ou banco confira o código sem cadastro. Nela, o nome de quem revogou não aparece.
+
+![Tela de login com o perfil de solo ao lado do formulário](docs/images/login.png)
 
 ## Arquitetura
 
@@ -117,10 +124,11 @@ sequenceDiagram
 | Módulo | Responsabilidade |
 |--------|------------------|
 | [`web-app`](web-app) | Painel em Angular: lotes, trilha, conformidade, NF-e e certificados |
-| [`traceability-service`](traceability-service) | Event store, agregado do lote, projeção de leitura e outbox |
+| [`traceability-service`](traceability-service) | Contas e login, event store, agregado do lote, projeção de leitura e outbox |
 | [`compliance-audit-service`](compliance-audit-service) | Consumo dos eventos, regras ESG e certificados |
 | [`fiscal-integration-service`](fiscal-integration-service) | Validação da chave de acesso e consulta da NF-e |
 | [`shared-contracts`](shared-contracts) | Eventos versionados, JSON canônico e verificação da cadeia SHA-256 |
+| [`shared-security`](shared-security) | Sessão assinada e política de acesso dos três serviços |
 
 ## Instalação
 
@@ -133,13 +141,13 @@ git clone https://github.com/LucasCoutoDuarte/agrotrace-esg.git
 cd agrotrace-esg
 ```
 
-**2. Crie o `.env` com senhas aleatórias**
+**2. Crie o `.env` com senhas e segredo aleatórios**
 
 Linux, macOS ou Git Bash:
 
 ```bash
 while IFS= read -r linha; do
-  case "$linha" in *PASSWORD=) linha="$linha$(openssl rand -hex 24)" ;; esac
+  case "$linha" in *PASSWORD= | *SECRET=) linha="$linha$(openssl rand -hex 24)" ;; esac
   echo "$linha"
 done < .env.example > .env
 ```
@@ -147,8 +155,10 @@ done < .env.example > .env
 PowerShell:
 
 ```powershell
-Get-Content .env.example -Encoding UTF8 | ForEach-Object { if ($_ -match 'PASSWORD=$') { $_ + [guid]::NewGuid().ToString('N') } else { $_ } } | Set-Content .env -Encoding ASCII
+Get-Content .env.example -Encoding UTF8 | ForEach-Object { if ($_ -match '(PASSWORD|SECRET)=$') { $_ + [guid]::NewGuid().ToString('N') } else { $_ } } | Set-Content .env -Encoding ASCII
 ```
+
+Se você já tem um `.env` de uma versão sem login, não o recrie, pois as senhas atuais do banco deixariam de valer. Acrescente a ele `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `AUTH_SECRET` e `COOKIE_SECURE`, como no `.env.example`.
 
 **3. Suba tudo**
 
@@ -156,7 +166,13 @@ Get-Content .env.example -Encoding UTF8 | ForEach-Object { if ($_ -match 'PASSWO
 docker compose up --build --wait
 ```
 
-Abra **http://localhost:8080**. Para parar, use `docker compose down`; com `--volumes`, os dados também são apagados.
+Abra **http://localhost:8080** e entre com o usuário `admin`. A senha é a que ficou em `ADMIN_PASSWORD`, no arquivo `.env`:
+
+```bash
+grep ADMIN_PASSWORD .env
+```
+
+Para parar, use `docker compose down`; com `--volumes`, os dados também são apagados.
 
 | Endereço | O que é |
 |----------|---------|
@@ -169,12 +185,13 @@ Abra **http://localhost:8080**. Para parar, use `docker compose down`; com `--vo
 
 O botão **Preencher com exemplo** completa qualquer formulário, então dá para percorrer o fluxo em poucos minutos.
 
-1. Em **Lotes**, clique em **Criar lote** e informe propriedade, CAR, cultura e safra.
-2. Na página do lote, escolha a **Etapa** e registre as seis: manejo do solo, prática de conservação, destinação de resíduos, atestado trabalhista, colheita e vínculo de NF-e.
-3. Acompanhe **Conformidade ESG**. Neste ponto, só a NF-e fica pendente.
-4. Clique em **Consultar situação da NF-e**. O quinto requisito é atendido.
-5. Clique em **Emitir certificado** e abra o código gerado.
-6. Volte ao lote e use **Verificar integridade** para recalcular a cadeia de hashes.
+1. Entre no painel. Para registrar com outro nome, crie uma conta em **Usuários** e entre com ela.
+2. Em **Lotes**, clique em **Criar lote** e informe propriedade, CAR, cultura e safra.
+3. Na página do lote, escolha a **Etapa** e registre as seis: manejo do solo, prática de conservação, destinação de resíduos, atestado trabalhista, colheita e vínculo de NF-e.
+4. Acompanhe **Conformidade ESG**. Neste ponto, só a NF-e fica pendente.
+5. Clique em **Consultar situação da NF-e**. O quinto requisito é atendido.
+6. Clique em **Emitir certificado** e abra o código gerado.
+7. Volte ao lote e use **Verificar integridade** para recalcular a cadeia de hashes.
 
 No modo sandbox, o último dígito do número da nota define a resposta: `8` é cancelada, `9` é denegada e os demais são autorizadas.
 
@@ -187,15 +204,21 @@ No modo sandbox, o último dígito do número da nota define a resposta: `8` é 
 <details>
 <summary><strong>O mesmo fluxo pela API, com curl</strong></summary>
 
-Os comandos são para bash (no Windows, use o Git Bash). A chave de NF-e é fictícia.
+Os comandos são para bash (no Windows, use o Git Bash), na pasta do projeto. A chave de NF-e é fictícia.
 
 ```bash
-JSON='Content-Type: application/json'
+URL=http://localhost:8080/api/v1
 NFE=51260211222333000181550010000012311123456783
+api() { curl -s -b cookies.txt -c cookies.txt -H "X-XSRF-TOKEN: $TOKEN" -H 'Content-Type: application/json' "$@"; }
 
-# 1. Criar o lote
-LOT=$(curl -s localhost:8081/api/v1/lots -H "$JSON" -d '{
-  "actorId": "ana.souza",
+# 1. Entrar. O primeiro acesso entrega o token que protege contra CSRF
+api $URL/session
+TOKEN=$(awk '$6 == "XSRF-TOKEN" { print $7 }' cookies.txt)
+SENHA=$(sed -n 's/^ADMIN_PASSWORD=//p' .env)
+api $URL/session -d "{\"username\":\"admin\",\"password\":\"$SENHA\"}"; echo
+
+# 2. Criar o lote
+LOT=$(api $URL/lots -d '{
   "lot": {
     "propertyName": "Fazenda Boa Vista",
     "carCode": "MT-5107925-A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1",
@@ -203,11 +226,8 @@ LOT=$(curl -s localhost:8081/api/v1/lots -H "$JSON" -d '{
     "season": "2025/2026"
   }}' | sed -E 's/.*"lotId":"([^"]+)".*/\1/')
 
-# 2. Registrar as etapas da safra
-registrar() {
-  curl -s localhost:8081/api/v1/lots/$LOT/events -H "$JSON" \
-    -d "{\"actorId\":\"ana.souza\",\"eventType\":\"$1\",\"payload\":$2}"; echo
-}
+# 3. Registrar as etapas da safra
+registrar() { api $URL/lots/$LOT/events -d "{\"eventType\":\"$1\",\"payload\":$2}"; echo; }
 registrar SoilManagementRecorded '{"technique":"Calagem","inputsUsed":"2 t/ha","performedOn":"2025-09-10"}'
 registrar ConservationPracticeRecorded '{"practice":"Plantio direto","areaHectares":120.5,"performedOn":"2025-10-01"}'
 registrar WasteDisposalRecorded '{"wasteType":"Embalagens de defensivos","segregated":true,"destination":"Central inpEV","receiptCode":"INP-1029","disposedOn":"2025-12-05"}'
@@ -215,20 +235,20 @@ registrar LaborComplianceAttested '{"noChildLabor":true,"noSlaveLikeLabor":true,
 registrar HarvestRecorded '{"quantityKg":48000,"harvestedOn":"2026-02-10"}'
 registrar FiscalInvoiceLinked "{\"accessKey\":\"$NFE\"}"
 
-# 3. Avaliar antes de validar a NF-e: a nota aparece como pendente
+# 4. Avaliar antes de validar a NF-e: a nota aparece como pendente
 sleep 3    # tempo para os eventos chegarem pelo RabbitMQ
-curl -s -X POST localhost:8082/api/v1/compliance/lots/$LOT/evaluate; echo
+api -X POST $URL/compliance/lots/$LOT/evaluate; echo
 
-# 4. Validar a NF-e e emitir o certificado
-curl -s localhost:8083/api/v1/fiscal/nfe/validate -H "$JSON" -d "{\"accessKey\":\"$NFE\"}"; echo
+# 5. Validar a NF-e e emitir o certificado
+api $URL/fiscal/nfe/validate -d "{\"accessKey\":\"$NFE\"}"; echo
 sleep 3
-CERT=$(curl -s -X POST localhost:8082/api/v1/compliance/lots/$LOT/certificate \
-  | sed -E 's/.*"certificateCode":"([^"]+)".*/\1/')
+CERT=$(api -X POST $URL/compliance/lots/$LOT/certificate | sed -E 's/.*"certificateCode":"([^"]+)".*/\1/')
 
-# 5. Conferir o certificado, a trilha e a integridade
-curl -s localhost:8082/api/v1/compliance/certificates/$CERT; echo
-curl -s localhost:8081/api/v1/lots/$LOT/timeline; echo
-curl -s localhost:8081/api/v1/lots/$LOT/verify-integrity; echo
+# 6. Conferir a trilha e a integridade. O certificado é público, por isso vai sem login
+api $URL/lots/$LOT/timeline; echo
+api $URL/lots/$LOT/verify-integrity; echo
+curl -s $URL/compliance/certificates/$CERT; echo
+rm cookies.txt
 ```
 
 </details>
@@ -238,6 +258,14 @@ curl -s localhost:8081/api/v1/lots/$LOT/verify-integrity; echo
 
 | Método e rota | Descrição |
 |---------------|-----------|
+| `POST /api/v1/session` | Entra com usuário e senha |
+| `GET /api/v1/session` | Usuário da sessão, já renovada; 204 se não houver login |
+| `DELETE /api/v1/session` | Sai |
+| `PUT /api/v1/session/password` | Troca a própria senha |
+| `GET /api/v1/users` | Lista as contas (administrador) |
+| `POST /api/v1/users` | Cria uma conta (administrador) |
+| `PUT /api/v1/users/{username}/password` | Redefine a senha de uma conta (administrador) |
+| `PUT /api/v1/users/{username}/active` | Ativa ou desativa uma conta (administrador) |
 | `GET /api/v1/lots` | Os 100 lotes alterados mais recentemente |
 | `POST /api/v1/lots` | Cria o lote |
 | `POST /api/v1/lots/{lotId}/events` | Registra um evento; `expectedVersion` é opcional |
@@ -246,7 +274,7 @@ curl -s localhost:8081/api/v1/lots/$LOT/verify-integrity; echo
 | `POST /api/v1/compliance/lots/{lotId}/evaluate` | Avalia as cinco regras ESG |
 | `POST /api/v1/compliance/lots/{lotId}/certificate` | Emite o certificado ou responde 422 com as pendências |
 | `GET /api/v1/compliance/lots/{lotId}/certificates` | Certificados do lote, do mais novo ao mais antigo |
-| `GET /api/v1/compliance/certificates/{certificateCode}` | Consulta o certificado e confere seu hash |
+| `GET /api/v1/compliance/certificates/{certificateCode}` | Consulta o certificado e confere seu hash. Não exige login |
 | `POST /api/v1/compliance/certificates/{certificateCode}/revoke` | Revoga o certificado |
 | `POST /api/v1/fiscal/nfe/validate` | Valida a NF-e e publica o resultado |
 | `GET /api/v1/fiscal/nfe/{accessKey}` | Última situação conhecida da NF-e |
@@ -262,6 +290,7 @@ curl -s localhost:8081/api/v1/lots/$LOT/verify-integrity; echo
 | Mensagem repetida ou fora de ordem | Consumidor idempotente, que chega ao mesmo resultado em qualquer ordem |
 | Duas gravações ao mesmo tempo | Concorrência otimista: uma vence, a outra recebe 409 |
 | Serviço fiscal externo instável | Timeout, novas tentativas e circuit breaker |
+| Um login para três serviços | Sessão assinada que cada serviço confere sozinho, sem consultar os outros |
 | Regras ESG fáceis de auditar | Função pura que devolve exatamente o que falta |
 | Interface à frente da fila | O painel espera o RabbitMQ entregar os eventos e mostra que está atualizando |
 
@@ -270,6 +299,7 @@ curl -s localhost:8081/api/v1/lots/$LOT/verify-integrity; echo
 - **O JSONB reordena as chaves**, e o hash recalculado deixava de bater. O hash passou a ser calculado sobre JSON canônico.
 - **O RabbitMQ confirma mensagens sem destino.** Se nenhuma fila existe, o evento some com um `ack`. O publicador trata esse retorno como falha.
 - **A cadeia não percebe a perda do último evento.** A verificação também compara o fim da cadeia com a projeção.
+- **O token CSRF mudava a cada resposta.** Sem sessão no servidor, o Spring Security tratava toda requisição como um login novo, e duas chamadas simultâneas podiam terminar em 403.
 - **Uma requisição de 120 MB derrubava o serviço.** Um filtro agora corta o corpo em 64 KB antes do parser.
 
 Sintoma, causa, solução e lição de cada caso: [diário técnico](docs/TASKS_AND_CHALLENGES.md#principais-dificuldades-na-criação).
@@ -282,6 +312,9 @@ Sintoma, causa, solução e lição de cada caso: [diário técnico](docs/TASKS_
 
 ### Segurança
 
+- Login em todas as APIs, exceto a consulta de certificado. O autor de cada evento vem da sessão, não do corpo da requisição.
+- Senhas guardadas com BCrypt e bloqueio de um minuto após cinco erros. A resposta é a mesma para usuário inexistente e senha errada.
+- Sessão de 15 minutos em cookie `HttpOnly`, `Secure` e `SameSite=Strict`, renovada enquanto o painel está aberto, por até 12 horas. Toda gravação exige token CSRF.
 - Um usuário de banco por serviço, sem privilégios de administração e com acesso só ao próprio schema.
 - Senhas obrigatórias e fora do repositório. O Compose não sobe com alguma em branco.
 - Token da NF-e só trafega por HTTPS, exceto em `localhost`.
@@ -293,8 +326,8 @@ Sintoma, causa, solução e lição de cada caso: [diário técnico](docs/TASKS_
 Requisitos: JDK 21 e Node 24.
 
 ```bash
-./mvnw clean test                              # 117 testes dos serviços
-cd web-app && npm ci && npm test -- --watch=false    # 29 testes do painel
+./mvnw clean test                              # 152 testes dos serviços
+cd web-app && npm ci && npm test -- --watch=false    # 34 testes do painel
 ```
 
 Os testes de integração rodam no H2 e, quando possível, também no PostgreSQL 16. Com Docker ativo, o Testcontainers cria o banco. Sem Docker, aponte para um servidor descartável com `TEST_POSTGRES_URL`, `TEST_POSTGRES_USER` e `TEST_POSTGRES_PASSWORD`; sem nenhum dos dois, os testes de PostgreSQL aparecem como ignorados.
@@ -303,10 +336,16 @@ Para editar o painel com recarga automática, deixe os serviços no ar e rode `n
 
 ## Limites conhecidos
 
-- O `actorId` é informado pelo cliente e não é verificado.
-- As APIs não têm autenticação nem limite de requisições. O Compose publica as portas só em `127.0.0.1`; não as exponha à rede sem um gateway com autenticação na frente.
+- Desativar uma conta ou trocar a senha encerra as sessões abertas em até 15 minutos, não na hora, porque os serviços não consultam a conta a cada requisição.
+- Os três serviços usam o mesmo segredo para conferir a sessão. Quem o obtiver em um deles pode se passar por qualquer usuário.
+- O limite de tentativas de login fica na memória de um único processo. Fora dele, não há limite de requisições.
+- O Compose publica as portas só em `127.0.0.1` e sem TLS. Para expor à rede, coloque um proxy HTTPS na frente do painel.
 - O modo `government` fala com uma API HTTP/JSON intermediária. Os webservices da SEFAZ usam SOAP e certificado A1/A3 e exigiriam outro adapter.
 - O certificado não é revogado automaticamente se a NF-e for cancelada depois da emissão.
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE).
 
 ## Autor
 

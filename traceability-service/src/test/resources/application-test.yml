@@ -12,5 +12,9 @@ spring:
         auto-startup: false
 
 agrotrace:
+  auth:
+    secret: segredo-usado-somente-nos-testes-automatizados
+    admin-username: admin
+    admin-password: senha-de-teste-1
   outbox:
     enabled: false

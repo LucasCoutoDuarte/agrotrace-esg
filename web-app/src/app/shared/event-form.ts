@@ -1,13 +1,7 @@
-import { Component, computed, inject, input, output, untracked } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Actor } from '../core/actor';
 import { EventDefinition, EventField } from '../core/event-definitions';
 import { EventPayload, PayloadValue } from '../core/models';
-
-export interface EventSubmission {
-  actorId: string;
-  payload: EventPayload;
-}
 
 /** Formulário gerado a partir da definição do evento. */
 @Component({
@@ -45,20 +39,6 @@ export interface EventSubmission {
             </div>
           }
         }
-        <div class="field wide">
-          <label for="actorId">Responsável pelo registro</label>
-          <input
-            id="actorId"
-            formControlName="actorId"
-            autocomplete="name"
-            aria-describedby="actorId-help"
-          />
-          @if (invalid('actorId')) {
-            <small class="field-error" id="actorId-help">Informe quem está registrando.</small>
-          } @else {
-            <small id="actorId-help">Fica gravado na trilha, junto com a data e a hora.</small>
-          }
-        </div>
       </div>
       <div class="actions">
         <button class="button" [disabled]="busy()">
@@ -72,12 +52,10 @@ export interface EventSubmission {
   `,
 })
 export class EventForm {
-  private readonly actor = inject(Actor);
-
   readonly definition = input.required<EventDefinition>();
   readonly submitLabel = input.required<string>();
   readonly busy = input(false);
-  readonly submitted = output<EventSubmission>();
+  readonly submitted = output<EventPayload>();
 
   protected readonly today = new Date().toLocaleDateString('en-CA');
   protected readonly form = computed(() => this.buildForm(this.definition()));
@@ -99,7 +77,7 @@ export class EventForm {
     const values = Object.fromEntries(
       this.definition().fields.map((field) => [field.key, field.example]),
     );
-    this.form().patchValue({ ...values, actorId: this.actor.name() || 'Ana Souza' });
+    this.form().patchValue(values);
   }
 
   protected submit(): void {
@@ -108,25 +86,16 @@ export class EventForm {
       form.markAllAsTouched();
       return;
     }
-    const { actorId, ...values } = form.getRawValue();
-    const name = String(actorId).trim();
-    this.actor.remember(name);
     const payload = Object.fromEntries(
-      Object.entries(values).map(([key, value]) => [key, value === '' ? null : value]),
+      Object.entries(form.getRawValue()).map(([key, value]) => [key, value === '' ? null : value]),
     );
-    this.submitted.emit({ actorId: name, payload });
+    this.submitted.emit(payload);
   }
 
   private buildForm(
     definition: EventDefinition,
   ): FormGroup<Record<string, FormControl<PayloadValue>>> {
-    const controls: Record<string, FormControl<PayloadValue>> = {
-      actorId: new FormControl<PayloadValue>(untracked(this.actor.name), [
-        Validators.required,
-        Validators.pattern(/\S/),
-        Validators.maxLength(100),
-      ]),
-    };
+    const controls: Record<string, FormControl<PayloadValue>> = {};
     for (const field of definition.fields) {
       const initial = field.type === 'boolean' ? false : field.type === 'number' ? null : '';
       controls[field.key] = new FormControl<PayloadValue>(initial, this.validators(field));

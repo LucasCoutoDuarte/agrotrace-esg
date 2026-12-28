@@ -2,12 +2,12 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Actor } from '../core/actor';
 import { Api, errorMessage, isNotFound } from '../core/api';
 import { ruleDetail } from '../core/format';
 import { GUILLOCHE_HEIGHT, GUILLOCHE_WIDTH, guilloche } from '../core/guilloche';
 import { ESG_RULES } from '../core/labels';
 import { Certificate } from '../core/models';
+import { Session } from '../core/session';
 import { Icon } from '../shared/icon';
 
 @Component({
@@ -19,7 +19,7 @@ import { Icon } from '../shared/icon';
 export class CertificatePage {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
-  private readonly actor = inject(Actor);
+  protected readonly session = inject(Session);
 
   readonly code = input<string>();
 
@@ -33,10 +33,6 @@ export class CertificatePage {
     reason: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)],
-    }),
-    actorId: new FormControl(this.actor.name(), {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
     }),
   });
 
@@ -65,12 +61,11 @@ export class CertificatePage {
       this.revocation.markAllAsTouched();
       return;
     }
-    const { reason, actorId } = this.revocation.getRawValue();
+    const { reason } = this.revocation.getRawValue();
     this.revoking.set(true);
     this.revokeError.set(null);
     try {
-      this.certificate.set(await this.api.revoke(code, actorId.trim(), reason.trim()));
-      this.actor.remember(actorId.trim());
+      this.certificate.set(await this.api.revoke(code, reason.trim()));
     } catch (error) {
       this.revokeError.set(errorMessage(error));
     } finally {

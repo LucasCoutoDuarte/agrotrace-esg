@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Api, errorMessage } from '../core/api';
 import { LOT_CREATED } from '../core/event-definitions';
-import { EventForm, EventSubmission } from '../shared/event-form';
+import { EventPayload } from '../core/models';
+import { EventForm } from '../shared/event-form';
 import { SoilLayer } from '../shared/soil-layer';
 
 @Component({
@@ -65,11 +66,11 @@ export class NewLotPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected async create({ actorId, payload }: EventSubmission): Promise<void> {
+  protected async create(lot: EventPayload): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const { lotId } = await this.api.createLot(actorId, payload);
+      const { lotId } = await this.api.createLot(lot);
       await this.router.navigate(['/lotes', lotId]);
     } catch (error) {
       this.error.set(errorMessage(error));

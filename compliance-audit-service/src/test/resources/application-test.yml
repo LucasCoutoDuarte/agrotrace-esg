@@ -10,3 +10,7 @@ spring:
     listener:
       simple:
         auto-startup: false
+
+agrotrace:
+  auth:
+    secret: segredo-usado-somente-nos-testes-automatizados

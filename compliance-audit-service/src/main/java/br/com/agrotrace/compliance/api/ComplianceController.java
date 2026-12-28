@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -50,16 +51,18 @@ public class ComplianceController {
     }
 
     @GetMapping("/certificates/{certificateCode}")
-    public CertificateResponse find(@PathVariable String certificateCode) {
-        return CertificateResponse.of(service.find(certificateCode));
+    public CertificateResponse find(@PathVariable String certificateCode, Principal user) {
+        CertificateResponse certificate = CertificateResponse.of(service.find(certificateCode));
+        return user == null ? certificate.withoutUsername() : certificate;
     }
 
     @PostMapping("/certificates/{certificateCode}/revoke")
-    public CertificateResponse revoke(@PathVariable String certificateCode, @Valid @RequestBody RevokeRequest request) {
-        return CertificateResponse.of(service.revoke(certificateCode, request.actorId(), request.reason()));
+    public CertificateResponse revoke(@PathVariable String certificateCode, @Valid @RequestBody RevokeRequest request,
+            Principal user) {
+        return CertificateResponse.of(service.revoke(certificateCode, user.getName(), request.reason()));
     }
 
-    public record RevokeRequest(@NotBlank @Size(max = 100) String actorId, @NotBlank @Size(max = 500) String reason) {
+    public record RevokeRequest(@NotBlank @Size(max = 500) String reason) {
     }
 
     public record CertificateResponse(String certificateCode, UUID lotId, Certificate.Status status, Instant issuedAt,
@@ -71,6 +74,12 @@ public class ComplianceController {
             return new CertificateResponse(c.getCertificateCode(), c.getLotId(), c.getStatus(), c.getIssuedAt(),
                     c.getVerificationHash(), c.isAuthentic(), c.getRevokedAt(), c.getRevokedBy(),
                     c.getRevocationReason(), c.getSnapshot());
+        }
+
+        /** A consulta é pública, e o nome de quem revogou também serve para entrar no sistema. */
+        CertificateResponse withoutUsername() {
+            return new CertificateResponse(certificateCode, lotId, status, issuedAt, verificationHash, authentic,
+                    revokedAt, null, revocationReason, snapshot);
         }
     }
 }

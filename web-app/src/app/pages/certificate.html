@@ -64,8 +64,8 @@
           }
           @if (c.status === 'REVOKED') {
             <p class="notice bad">
-              Revogado por {{ c.revokedBy }} em {{ c.revokedAt | date: 'dd/MM/yyyy HH:mm' }}.
-              Motivo: {{ c.revocationReason }}
+              Revogado{{ c.revokedBy ? ' por ' + c.revokedBy : '' }} em
+              {{ c.revokedAt | date: 'dd/MM/yyyy HH:mm' }}. Motivo: {{ c.revocationReason }}
             </p>
           }
 
@@ -105,11 +105,13 @@
             <dt>Último evento avaliado</dt>
             <dd class="mono">{{ c.snapshot.report.lastEventHash }}</dd>
           </dl>
-          <p><a [routerLink]="['/lotes', c.lotId]">Ver a trilha do lote</a></p>
+          @if (session.user()) {
+            <p><a [routerLink]="['/lotes', c.lotId]">Ver a trilha do lote</a></p>
+          }
         </div>
       </article>
 
-      @if (c.status === 'ACTIVE') {
+      @if (session.user() && c.status === 'ACTIVE') {
         <details>
           <summary>Revogar certificado</summary>
           <form [formGroup]="revocation" (ngSubmit)="revoke(c.certificateCode)">
@@ -122,13 +124,6 @@
                 <input id="reason" formControlName="reason" />
                 @if (revocation.controls.reason.touched && revocation.controls.reason.invalid) {
                   <small class="field-error">Informe o motivo, com até 500 caracteres.</small>
-                }
-              </div>
-              <div class="field">
-                <label for="revoker">Responsável</label>
-                <input id="revoker" formControlName="actorId" autocomplete="name" />
-                @if (revocation.controls.actorId.touched && revocation.controls.actorId.invalid) {
-                  <small class="field-error">Informe quem está revogando.</small>
                 }
               </div>
             </div>

@@ -1,6 +1,11 @@
-import { EsgRule, LotStatus, NfeStatus } from './models';
+import { EsgRule, LotStatus, NfeStatus, Role } from './models';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'neutral';
+
+export const ROLES: Record<Role, string> = {
+  ADMIN: 'Administrador',
+  OPERATOR: 'Operador',
+};
 
 export const LOT_STATUS: Record<LotStatus, string> = {
   IN_CULTIVATION: 'Em cultivo',

@@ -87,6 +87,14 @@ code,
   color: var(--ink-soft);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .page {
   max-width: 80rem;
   margin: 0 auto;

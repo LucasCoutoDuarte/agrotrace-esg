@@ -12,6 +12,8 @@ spring:
         auto-startup: false
 
 agrotrace:
+  auth:
+    secret: segredo-usado-somente-nos-testes-automatizados
   outbox:
     enabled: false
   nfe:

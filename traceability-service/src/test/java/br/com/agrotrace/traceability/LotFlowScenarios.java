@@ -2,6 +2,9 @@ package br.com.agrotrace.traceability;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,6 +33,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -39,6 +43,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 /** Mesmos cenários executados no H2 e no PostgreSQL pelas subclasses. */
 @SpringBootTest
@@ -59,14 +65,23 @@ abstract class LotFlowScenarios {
     @Autowired
     JdbcTemplate jdbc;
     @Autowired
+    MockMvc anonymous;
+    @Autowired
+    WebApplicationContext context;
     MockMvc mvc;
 
     abstract void tamper(String sql, Object... args);
 
+    @BeforeEach
+    void signIn() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
+                .defaultRequest(get("/").with(user("ana")).with(csrf())).build();
+    }
+
     @Test
     void recordsEventsThroughTheApiAndExposesTimeline() throws Exception {
         String receipt = mvc.perform(post("/api/v1/lots").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"actorId":"ana","lot":{"propertyName":"Fazenda São João",
+                        {"lot":{"propertyName":"Fazenda São João",
                          "carCode":"MT-5107925-A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1","crop":"Soja","season":"2025/2026"}}"""))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.version").value(1))
@@ -74,7 +89,7 @@ abstract class LotFlowScenarios {
         String lotId = JsonPath.read(receipt, "$.lotId");
 
         postEvent(lotId, """
-                {"actorId":"ana","eventType":"HarvestRecorded","expectedVersion":1,
+                {"eventType":"HarvestRecorded","expectedVersion":1,"actorId":"outra.pessoa",
                  "payload":{"quantityKg":48000.50,"harvestedOn":"2026-02-10"}}""", 201);
 
         mvc.perform(get("/api/v1/lots/{id}/timeline", lotId))
@@ -82,6 +97,7 @@ abstract class LotFlowScenarios {
                 .andExpect(jsonPath("$.lot.status").value("HARVESTED"))
                 .andExpect(jsonPath("$.lot.version").value(2))
                 .andExpect(jsonPath("$.events.length()").value(2))
+                .andExpect(jsonPath("$.events[1].actorId").value("ana"))
                 .andExpect(jsonPath("$.events[1].payload.quantityKg").value(48000.5));
         mvc.perform(get("/api/v1/lots"))
                 .andExpect(status().isOk())
@@ -96,15 +112,15 @@ abstract class LotFlowScenarios {
         String lotId = newLot().toString();
         String harvest = "\"payload\":{\"quantityKg\":10,\"harvestedOn\":\"2026-02-10\"}}";
 
-        postEvent(lotId, "{\"actorId\":\"ana\",\"eventType\":\"Unknown\"," + harvest, 400);
-        postEvent(lotId, "{\"actorId\":\"\",\"eventType\":\"HarvestRecorded\"," + harvest, 400);
-        postEvent(lotId, "{\"actorId\":\"a\\u0000\",\"eventType\":\"HarvestRecorded\"," + harvest, 400);
-        postEvent(lotId, "{\"actorId\":\"ana\",\"eventType\":\"HarvestRecorded\",\"payload\":{\"quantityKg\":-1}}", 400);
-        postEvent(lotId, "{\"actorId\":\"ana\",\"eventType\":\"HarvestRecorded\",\"payload\":{\"typo\":1}}", 400);
-        postEvent(lotId, "{\"actorId\":\"ana\",\"eventType\":\"HarvestRecorded\",\"expectedVersion\":9," + harvest, 409);
-        postEvent(lotId, "{\"actorId\":\"ana\",\"eventType\":\"FiscalInvoiceLinked\",\"payload\":{\"accessKey\":\""
+        postEvent(lotId, "{\"eventType\":\"Unknown\"," + harvest, 400);
+        postEvent(lotId, "{\"eventType\":\"SoilManagementRecorded\",\"payload\":{\"technique\":\"a\\u0000\","
+                + "\"performedOn\":\"2026-02-10\"}}", 400);
+        postEvent(lotId, "{\"eventType\":\"HarvestRecorded\",\"payload\":{\"quantityKg\":-1}}", 400);
+        postEvent(lotId, "{\"eventType\":\"HarvestRecorded\",\"payload\":{\"typo\":1}}", 400);
+        postEvent(lotId, "{\"eventType\":\"HarvestRecorded\",\"expectedVersion\":9," + harvest, 409);
+        postEvent(lotId, "{\"eventType\":\"FiscalInvoiceLinked\",\"payload\":{\"accessKey\":\""
                 + "1".repeat(44) + "\"}}", 422);
-        postEvent(UUID.randomUUID().toString(), "{\"actorId\":\"ana\",\"eventType\":\"HarvestRecorded\"," + harvest, 404);
+        postEvent(UUID.randomUUID().toString(), "{\"eventType\":\"HarvestRecorded\"," + harvest, 404);
         mvc.perform(get("/api/v1/lots/{id}/verify-integrity", UUID.randomUUID())).andExpect(status().isNotFound());
     }
 

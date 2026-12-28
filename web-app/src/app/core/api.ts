@@ -9,19 +9,54 @@ import {
   EventReceipt,
   Lot,
   NfeRecord,
+  Role,
   Timeline,
+  User,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly http = inject(HttpClient);
 
+  /** Usuário da sessão, já renovada, ou null se não houver login. */
+  session(): Promise<User | null> {
+    return this.get('session');
+  }
+
+  login(username: string, password: string): Promise<User> {
+    return this.post('session', { username, password });
+  }
+
+  logout(): Promise<void> {
+    return firstValueFrom(this.http.delete<void>('/api/v1/session'));
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Promise<User> {
+    return this.put('session/password', { currentPassword, newPassword });
+  }
+
+  users(): Promise<User[]> {
+    return this.get('users');
+  }
+
+  createUser(username: string, password: string, role: Role): Promise<User> {
+    return this.post('users', { username, password, role });
+  }
+
+  resetPassword(username: string, password: string): Promise<User> {
+    return this.put(`users/${encodeURIComponent(username)}/password`, { password });
+  }
+
+  setUserActive(username: string, active: boolean): Promise<User> {
+    return this.put(`users/${encodeURIComponent(username)}/active`, { active });
+  }
+
   lots(): Promise<Lot[]> {
     return this.get('lots');
   }
 
-  createLot(actorId: string, lot: EventPayload): Promise<EventReceipt> {
-    return this.post('lots', { actorId, lot });
+  createLot(lot: EventPayload): Promise<EventReceipt> {
+    return this.post('lots', { lot });
   }
 
   timeline(lotId: string): Promise<Timeline> {
@@ -30,7 +65,7 @@ export class Api {
 
   recordEvent(
     lotId: string,
-    event: { actorId: string; eventType: string; expectedVersion: number; payload: EventPayload },
+    event: { eventType: string; expectedVersion: number; payload: EventPayload },
   ): Promise<EventReceipt> {
     return this.post(`lots/${lotId}/events`, event);
   }
@@ -55,9 +90,8 @@ export class Api {
     return this.get(`compliance/certificates/${encodeURIComponent(code)}`);
   }
 
-  revoke(code: string, actorId: string, reason: string): Promise<Certificate> {
+  revoke(code: string, reason: string): Promise<Certificate> {
     return this.post(`compliance/certificates/${encodeURIComponent(code)}/revoke`, {
-      actorId,
       reason,
     });
   }
@@ -68,6 +102,10 @@ export class Api {
 
   private get<T>(path: string): Promise<T> {
     return firstValueFrom(this.http.get<T>(`/api/v1/${path}`));
+  }
+
+  private put<T>(path: string, body: unknown): Promise<T> {
+    return firstValueFrom(this.http.put<T>(`/api/v1/${path}`, body));
   }
 
   private post<T>(path: string, body: unknown): Promise<T> {
@@ -83,7 +121,7 @@ export function isNotFound(error: unknown): boolean {
 export function errorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     const problem = error.error as { detail?: string; errors?: string[] } | null;
-    if (error.status === 409 && problem?.detail) {
+    if (error.status === 409 && problem?.detail && !error.url?.endsWith('/users')) {
       return `${problem.detail}. Atualize a página e tente novamente.`;
     }
     if (problem?.errors?.length) {
