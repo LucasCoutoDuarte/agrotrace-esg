@@ -1,0 +1,11 @@
+**/target
+.git
+.env*
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/*.jks
+.idea
+.vscode
+docs

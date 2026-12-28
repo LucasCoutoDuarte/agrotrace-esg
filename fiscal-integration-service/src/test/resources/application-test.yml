@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:fiscal;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  flyway:
+    default-schema: public
+  rabbitmq:
+    password: unused
+    listener:
+      simple:
+        auto-startup: false
+
+agrotrace:
+  outbox:
+    enabled: false
+  nfe:
+    mode: sandbox

@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # O runner tem Docker, então os testes de PostgreSQL rodam com Testcontainers.
+      - run: sh ./mvnw -B -ntp clean test
+      - name: Exigir que os testes de PostgreSQL tenham rodado
+        run: |
+          if grep -l 'skipped="[1-9]' */target/surefire-reports/TEST-*PostgresTest.xml; then
+            echo "Testes de PostgreSQL foram ignorados" >&2
+            exit 1
+          fi
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Gerar .env com senhas aleatórias
+        run: |
+          sed "s/PASSWORD=$/PASSWORD=@/" .env.example | while IFS= read -r line; do
+            echo "${line/@/$(openssl rand -hex 24)}"
+          done > .env
+      - run: docker compose config --quiet
+      - run: docker compose up --build --detach --wait --wait-timeout 300
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down --volumes
