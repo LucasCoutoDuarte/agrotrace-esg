@@ -1,0 +1,141 @@
+<section class="page page-narrow">
+  <div class="page-head">
+    <div>
+      <h1>Conferir certificado</h1>
+      <p class="muted">
+        Digite o código para ver se o certificado é válido e o que foi avaliado na emissão.
+      </p>
+    </div>
+  </div>
+
+  <form class="search" [formGroup]="searchForm" (ngSubmit)="find()">
+    <div class="field">
+      <label for="code">Código do certificado</label>
+      <input
+        id="code"
+        [formControl]="search"
+        placeholder="AGT-2026-…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+    <button class="button">Conferir</button>
+  </form>
+
+  @if (loading()) {
+    <div class="skeleton" role="status" aria-label="Carregando certificado"></div>
+  }
+  @if (error(); as message) {
+    <p class="notice bad" role="alert">{{ message }}</p>
+  }
+
+  @if (certificate(); as c) {
+    @let valid = c.status === 'ACTIVE' && c.authentic;
+    <article class="panel" [class.valid]="valid">
+      <header>
+        <app-icon [name]="valid ? 'check' : 'broken'" />
+        <div>
+          <h2>
+            @if (!c.authentic) {
+              Conteúdo adulterado
+            } @else if (valid) {
+              Certificado válido
+            } @else {
+              Certificado revogado
+            }
+          </h2>
+          <p class="mono">{{ c.certificateCode }}</p>
+        </div>
+      </header>
+
+      @if (!c.authentic) {
+        <p class="notice bad">
+          O conteúdo gravado não corresponde ao hash da emissão. Não aceite este certificado.
+        </p>
+      }
+      @if (c.status === 'REVOKED') {
+        <p class="notice bad">
+          Revogado por {{ c.revokedBy }} em {{ c.revokedAt | date: 'dd/MM/yyyy HH:mm' }}. Motivo:
+          {{ c.revocationReason }}
+        </p>
+      }
+
+      <dl class="facts">
+        <div>
+          <dt>Propriedade</dt>
+          <dd>{{ c.snapshot.lot.propertyName }}</dd>
+        </div>
+        <div>
+          <dt>Cultura e safra</dt>
+          <dd>{{ c.snapshot.lot.crop }}, {{ c.snapshot.lot.season }}</dd>
+        </div>
+        <div>
+          <dt>Emitido em</dt>
+          <dd>{{ c.issuedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+        </div>
+        <div class="wide">
+          <dt>CAR</dt>
+          <dd class="mono">{{ c.snapshot.lot.carCode }}</dd>
+        </div>
+      </dl>
+
+      <section>
+        <h3>Requisitos atendidos na emissão</h3>
+        <ul>
+          @for (result of c.snapshot.report.satisfiedRequirements; track result.rule) {
+            <li>
+              <app-icon name="check" />
+              <div>
+                <strong>{{ rules[result.rule] }}</strong>
+                <p class="muted">{{ result.detail }}</p>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <dl class="hashes">
+        <dt>Hash de verificação</dt>
+        <dd class="mono">{{ c.verificationHash }}</dd>
+        <dt>Último evento avaliado</dt>
+        <dd class="mono">{{ c.snapshot.report.lastEventHash }}</dd>
+      </dl>
+      <p><a [routerLink]="['/lotes', c.lotId]">Ver a trilha do lote</a></p>
+    </article>
+
+    @if (c.status === 'ACTIVE') {
+      <details class="panel">
+        <summary>Revogar certificado</summary>
+        <form [formGroup]="revocation" (ngSubmit)="revoke(c.certificateCode)">
+          <p class="muted">
+            A revogação é definitiva. O lote pode receber um novo certificado depois.
+          </p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="reason">Motivo</label>
+              <input id="reason" formControlName="reason" />
+              @if (revocation.controls.reason.touched && revocation.controls.reason.invalid) {
+                <small class="field-error">Informe o motivo, com até 500 caracteres.</small>
+              }
+            </div>
+            <div class="field">
+              <label for="revoker">Responsável</label>
+              <input id="revoker" formControlName="actorId" autocomplete="name" />
+              @if (revocation.controls.actorId.touched && revocation.controls.actorId.invalid) {
+                <small class="field-error">Informe quem está revogando.</small>
+              }
+            </div>
+          </div>
+          <div class="actions">
+            <button class="button" [disabled]="revoking()">
+              {{ revoking() ? 'Revogando…' : 'Revogar certificado' }}
+            </button>
+          </div>
+          @if (revokeError(); as message) {
+            <p class="notice bad" role="alert">{{ message }}</p>
+          }
+        </form>
+      </details>
+    }
+  }
+</section>

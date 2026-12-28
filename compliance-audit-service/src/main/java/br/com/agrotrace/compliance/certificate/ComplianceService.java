@@ -73,6 +73,11 @@ public class ComplianceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Certificado não encontrado: " + certificateCode));
     }
 
+    @Transactional(readOnly = true)
+    public List<Certificate> findByLot(UUID lotId) {
+        return certificates.findByLotIdOrderByIssuedAtDesc(lotId);
+    }
+
     @Transactional
     public Certificate revoke(String certificateCode, String actorId, String reason) {
         Certificate certificate = find(certificateCode);

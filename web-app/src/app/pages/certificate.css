@@ -1,0 +1,101 @@
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.search .field {
+  flex: 1 1 16rem;
+}
+
+article {
+  display: grid;
+  gap: 1.5rem;
+}
+
+header {
+  display: flex;
+  gap: 0.75rem;
+  color: var(--bad);
+}
+
+header h2 {
+  font-size: 1.375rem;
+}
+
+header app-icon {
+  margin-top: 0.3125rem;
+}
+
+.valid header {
+  color: var(--ok);
+}
+
+header p {
+  color: var(--ink);
+}
+
+h3 {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+ul {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  gap: 0.75rem;
+}
+
+li app-icon {
+  color: var(--ok);
+}
+
+li strong {
+  font-weight: 600;
+}
+
+li p {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.hashes {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.hashes dt {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.hashes dd + dt {
+  margin-top: 0.75rem;
+}
+
+details {
+  margin-top: 1rem;
+}
+
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+details form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+details .actions {
+  margin-top: 0;
+}

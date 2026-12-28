@@ -40,6 +40,11 @@ public class LotController {
         this.payloadReader = payloadReader;
     }
 
+    @GetMapping
+    public List<LotReadModel> recent() {
+        return lots.recent();
+    }
+
     @PostMapping
     public ResponseEntity<EventReceipt> create(@Valid @RequestBody CreateLotRequest request) {
         EventReceipt receipt = EventReceipt.of(lots.create(request.lot(), request.actorId()));

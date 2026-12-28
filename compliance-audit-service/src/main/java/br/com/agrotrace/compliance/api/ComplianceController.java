@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,6 +42,11 @@ public class ComplianceController {
         CertificateResponse certificate = CertificateResponse.of(service.issue(lotId));
         URI location = URI.create("/api/v1/compliance/certificates/" + certificate.certificateCode());
         return ResponseEntity.created(location).body(certificate);
+    }
+
+    @GetMapping("/lots/{lotId}/certificates")
+    public List<CertificateResponse> findByLot(@PathVariable UUID lotId) {
+        return service.findByLot(lotId).stream().map(CertificateResponse::of).toList();
     }
 
     @GetMapping("/certificates/{certificateCode}")

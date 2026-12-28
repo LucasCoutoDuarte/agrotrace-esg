@@ -1,0 +1,5 @@
+{
+  "/api/v1/lots": { "target": "http://localhost:8081" },
+  "/api/v1/compliance": { "target": "http://localhost:8082" },
+  "/api/v1/fiscal": { "target": "http://localhost:8083" }
+}

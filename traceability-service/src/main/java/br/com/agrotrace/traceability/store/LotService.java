@@ -13,11 +13,14 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LotService {
+
+    private static final Limit RECENT_LOTS = Limit.of(100);
 
     private final EventStoreRepository eventStore;
     private final LotReadModelRepository readModels;
@@ -46,6 +49,12 @@ public class LotService {
                     "Versão esperada %d, versão atual %d".formatted(expectedVersion, lot.version()));
         }
         return append(lot, payload, actorId);
+    }
+
+    /** Lotes alterados mais recentemente, a partir da projeção de leitura. */
+    @Transactional(readOnly = true)
+    public List<LotReadModel> recent() {
+        return readModels.findAllByOrderByUpdatedAtDesc(RECENT_LOTS);
     }
 
     @Transactional(readOnly = true)

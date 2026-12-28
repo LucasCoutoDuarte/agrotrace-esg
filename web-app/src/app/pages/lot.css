@@ -1,0 +1,101 @@
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.trail {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.type {
+  max-width: 22rem;
+  margin: 1rem 0;
+}
+
+.result {
+  margin-top: 1rem;
+}
+
+.rules {
+  display: grid;
+  gap: 0.875rem;
+  margin: 1rem 0 1.25rem;
+  list-style: none;
+}
+
+.rules li {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.rules app-icon {
+  margin-top: 0.125rem;
+  color: var(--warn);
+}
+
+.rules .satisfied app-icon {
+  color: var(--ok);
+}
+
+.rules strong {
+  font-weight: 600;
+}
+
+.rules p {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.step {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.step + .step {
+  margin-top: 1rem;
+}
+
+.step h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.lot-facts {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 1.25rem;
+  padding: 0 1.25rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 60rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A situação do lote vem antes da trilha, que é longa. */
+  aside {
+    order: -1;
+  }
+}

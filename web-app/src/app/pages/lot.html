@@ -1,0 +1,194 @@
+<section class="page">
+  @if (timeline(); as data) {
+    <div class="page-head">
+      <div>
+        <h1>{{ data.lot.propertyName }}</h1>
+        <p class="muted">{{ data.lot.crop }}, safra {{ data.lot.season }}</p>
+      </div>
+      <app-tag>{{ status[data.lot.status] }}</app-tag>
+    </div>
+    @if (loadError(); as message) {
+      <p class="notice bad" role="alert">{{ message }}</p>
+    }
+
+    <div class="columns">
+      <div class="trail">
+        <section class="panel" aria-labelledby="trail-title">
+          <div class="panel-head">
+            <h2 id="trail-title">Trilha do lote</h2>
+            <button
+              class="button secondary"
+              type="button"
+              [disabled]="busy() !== null"
+              (click)="verify()"
+            >
+              {{ busy() === 'verify' ? 'Verificando…' : 'Verificar integridade' }}
+            </button>
+          </div>
+          <div aria-live="polite">
+            @if (verification(); as result) {
+              <p class="notice" [class.ok]="result.valid" [class.bad]="!result.valid">
+                @if (result.valid) {
+                  Cadeia íntegra: {{ result.eventsChecked }} hashes recalculados e conferidos.
+                } @else {
+                  Cadeia rompida no evento {{ result.firstInvalidSequence }}. {{ result.reason }}.
+                }
+              </p>
+            }
+            @if (errorOf('verify'); as message) {
+              <p class="notice bad">{{ message }}</p>
+            }
+          </div>
+          <app-event-chain
+            [events]="data.events"
+            [firstInvalidSequence]="verification()?.firstInvalidSequence ?? null"
+          />
+        </section>
+
+        <section class="panel" aria-labelledby="record-title">
+          <h2 id="record-title">Registrar evento</h2>
+          <div class="field type">
+            <label for="eventType">Etapa</label>
+            <select id="eventType" #type [value]="eventType()" (change)="selectEvent(type.value)">
+              @for (option of definitions; track option.type) {
+                <option [value]="option.type">{{ option.label }}</option>
+              }
+            </select>
+          </div>
+          <app-event-form
+            [definition]="definition()"
+            submitLabel="Registrar evento"
+            [busy]="busy() === 'event'"
+            (submitted)="record($event)"
+          />
+          @if (errorOf('event'); as message) {
+            <p class="notice bad result" role="alert">{{ message }}</p>
+          }
+        </section>
+      </div>
+
+      <aside>
+        <section class="panel" aria-labelledby="esg-title">
+          <h2 id="esg-title">Conformidade ESG</h2>
+          <p class="muted" aria-live="polite">
+            @if (syncing()) {
+              Atualizando com os últimos eventos…
+            } @else {
+              {{ satisfiedCount() }} de {{ rules().length }} requisitos atendidos
+            }
+          </p>
+          <ul class="rules">
+            @for (rule of rules(); track rule.rule) {
+              <li [class.satisfied]="rule.satisfied">
+                <app-icon [name]="rule.satisfied ? 'check' : 'pending'" />
+                <div>
+                  <strong>{{ rule.label }}</strong>
+                  <span class="visually-hidden">{{
+                    rule.satisfied ? 'Atendido.' : 'Pendente.'
+                  }}</span>
+                  @if (rule.detail) {
+                    <p class="muted">{{ rule.detail }}</p>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+          @if (syncError(); as message) {
+            <p class="notice" role="alert">{{ message }}</p>
+          }
+
+          @if (data.lot.invoiceAccessKey; as accessKey) {
+            <div class="step">
+              <h3>NF-e vinculada</h3>
+              <code>{{ accessKey }}</code>
+              @if (nfe(); as record) {
+                <p>
+                  <app-tag [tone]="nfeStatus[record.status].tone">{{
+                    nfeStatus[record.status].label
+                  }}</app-tag>
+                </p>
+              }
+              <button
+                class="button secondary"
+                type="button"
+                [disabled]="busy() !== null"
+                (click)="validateNfe(accessKey)"
+              >
+                {{ busy() === 'nfe' ? 'Consultando…' : 'Consultar situação da NF-e' }}
+              </button>
+              @if (errorOf('nfe'); as message) {
+                <p class="notice bad" role="alert">{{ message }}</p>
+              }
+            </div>
+          }
+
+          <div class="step">
+            <h3>Certificado</h3>
+            @if (activeCertificate(); as certificate) {
+              <p class="notice ok">
+                Lote certificado:
+                <a class="mono" [routerLink]="['/certificados', certificate.certificateCode]">{{
+                  certificate.certificateCode
+                }}</a>
+              </p>
+            } @else {
+              <button
+                class="button"
+                type="button"
+                [disabled]="!report()?.compliant || syncing() || busy() !== null"
+                (click)="issue()"
+              >
+                {{ busy() === 'certificate' ? 'Emitindo…' : 'Emitir certificado' }}
+              </button>
+              @if (!report()?.compliant) {
+                <p class="muted">
+                  Disponível quando os {{ rules().length }} requisitos forem atendidos.
+                </p>
+              }
+              @if (errorOf('certificate'); as message) {
+                <p class="notice bad" role="alert">{{ message }}</p>
+              }
+            }
+            @for (certificate of certificates(); track certificate.certificateCode) {
+              @if (certificate.status === 'REVOKED') {
+                <p class="muted">
+                  Revogado:
+                  <a class="mono" [routerLink]="['/certificados', certificate.certificateCode]">{{
+                    certificate.certificateCode
+                  }}</a>
+                </p>
+              }
+            }
+          </div>
+        </section>
+
+        <dl class="facts lot-facts">
+          <div>
+            <dt>Colheita</dt>
+            <dd>
+              {{
+                data.lot.harvestedKg === null
+                  ? 'Não registrada'
+                  : (data.lot.harvestedKg | number) + ' kg'
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>Eventos</dt>
+            <dd>{{ data.lot.version }}</dd>
+          </div>
+          <div class="wide">
+            <dt>CAR</dt>
+            <dd class="mono">{{ data.lot.carCode }}</dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+  } @else if (loadError(); as message) {
+    <h1>Não foi possível abrir o lote</h1>
+    <p class="notice bad result" role="alert">{{ message }}</p>
+    <p class="actions"><a routerLink="/lotes">Voltar para os lotes</a></p>
+  } @else {
+    <div class="skeleton" role="status" aria-label="Carregando lote"></div>
+  }
+</section>

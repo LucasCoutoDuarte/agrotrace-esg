@@ -19,6 +19,7 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 | 11 | compliance-audit-service | [Motor de regras ESG](#11-motor-de-regras-esg) | 3 |
 | 12 | compliance-audit-service | [Certificado verificável](#12-certificado-verificável) | 3 |
 | 13 | infraestrutura | [Compose, imagens e CI](#13-compose-imagens-e-ci) | 4 |
+| 14 | web-app | [Painel em Angular](#14-painel-em-angular) | 5 |
 
 ### shared-contracts
 
@@ -121,6 +122,15 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 - **Decisão de implementação:** um PostgreSQL com um schema e um usuário por serviço. As senhas são obrigatórias e o Compose recusa subir sem elas. O healthcheck consulta `/v3/api-docs`, que só responde depois das migrations; o Spring Boot Actuator não foi usado por não constar da stack definida.
 - **Como foi testada:** `docker compose config` validou o arquivo. O fluxo do README foi executado com os três serviços empacotados, PostgreSQL 16.14 e RabbitMQ 3.13.7, fora de containers. **As imagens não foram construídas nem os containers iniciados neste ambiente**, que não tinha um engine Docker ativo; o job `compose` do CI faz isso.
 
+### web-app
+
+#### 14. Painel em Angular
+
+- **Objetivo:** permitir o fluxo completo, do lote ao certificado, sem usar a API diretamente.
+- **Arquivos-chave:** `event-definitions.ts`, `event-form.ts`, `event-chain.ts`, `compliance-sync.ts`, `nginx.conf`.
+- **Decisão de implementação:** um único formulário é gerado a partir da definição de cada evento, que espelha `shared-contracts`. Como a conformidade recebe os eventos pelo RabbitMQ, `ComplianceSync` reavalia o lote até alcançar a versão gravada, com limite de tentativas. O nginx entrega o painel e repassa as APIs na mesma origem, o que dispensa CORS. O painel exigiu dois endpoints de leitura: a lista de lotes e os certificados de um lote.
+- **Como foi testada:** 20 testes no Vitest e o fluxo completo em um navegador real, com PostgreSQL e RabbitMQ, incluindo revogação e adulteração direta no banco.
+
 ## Principais dificuldades na criação
 
 ### 1. O JSONB não devolve o texto que recebeu
@@ -170,7 +180,7 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 - **Sintoma/Desafio:** a máquina de desenvolvimento começou sem Docker. O Docker Desktop foi instalado durante a construção, mas o engine não iniciou porque a virtualização estava desabilitada. O H2 não valida triggers, JSONB nem mensageria.
 - **Causa raiz verificada:** os testes de PostgreSQL dependiam só do Testcontainers, então seriam sempre ignorados ali.
 - **Solução adotada:** `TEST_POSTGRES_URL` aponta os testes para um PostgreSQL já instalado. O fluxo completo foi executado com PostgreSQL e RabbitMQ portáteis, e o Compose foi validado com o binário avulso.
-- **Lição/Prevenção:** isso não substitui construir as imagens. Essa etapa ficou para o CI e está declarada como pendente.
+- **Lição/Prevenção:** isso não substitui construir as imagens. Essa etapa ficou para o CI, que construiu as imagens e subiu os containers dos três serviços com sucesso na primeira execução.
 
 ### 8. O build travava com o Docker Desktop aberto e o engine parado
 
@@ -199,3 +209,10 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 - **Causa raiz verificada:** o `amqp-client` 5.39 passou a depender do Netty, e o Spring Boot 3.5.16 o rebaixava para a 4.1.135, que tem essas falhas.
 - **Solução adotada:** o `pom.xml` fixa o Netty na versão que o próprio cliente declara.
 - **Lição/Prevenção:** repetir a análise depois de atualizar. Restam sete avisos no Spring Framework 6.2 e no Spring Boot 3.5, sem correção gratuita nessa linha. Eles dependem de recursos que o projeto não usa (SSE, `XsltView`, WebFlux com Jetty, telas HTML, binding de formulário, Spring Security e Actuator). Eliminá-los exige migrar para o Spring Boot 4.
+
+### 12. Dois formulários do painel recarregavam a página
+
+- **Sintoma/Desafio:** na consulta de NF-e, o botão não mostrava resultado e o campo voltava vazio. O teste no navegador passou mesmo assim, porque procurava "Cancelada" na página toda e encontrou a palavra na lista de chaves de exemplo. A falha só apareceu na captura de tela.
+- **Causa raiz verificada:** os formulários usavam `(ngSubmit)` sem `[formGroup]`. Só com `ReactiveFormsModule`, nenhuma diretiva assume o `<form>`, o evento nunca dispara e o navegador faz o envio nativo.
+- **Solução adotada:** os dois formulários foram ligados a um `FormGroup`. `forms.spec.ts` falhou antes da correção e passou depois.
+- **Lição/Prevenção:** a verificação precisa olhar para o lugar onde o resultado aparece, não para a página inteira.

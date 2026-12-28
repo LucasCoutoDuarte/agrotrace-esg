@@ -83,6 +83,9 @@ abstract class LotFlowScenarios {
                 .andExpect(jsonPath("$.lot.version").value(2))
                 .andExpect(jsonPath("$.events.length()").value(2))
                 .andExpect(jsonPath("$.events[1].payload.quantityKg").value(48000.5));
+        mvc.perform(get("/api/v1/lots"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.lotId == '" + lotId + "')].status").value("HARVESTED"));
         mvc.perform(get("/api/v1/lots/{id}/verify-integrity", lotId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true));

@@ -168,6 +168,10 @@ abstract class ComplianceFlowScenarios {
                 .andExpect(jsonPath("$.status").value("REVOKED"))
                 .andExpect(jsonPath("$.revocationReason").value("Erro cadastral"));
         issue(lotId, 201);
+        mvc.perform(get("/api/v1/compliance/lots/{id}/certificates", lotId))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$[1].certificateCode").value(code));
     }
 
     @Test

@@ -123,6 +123,31 @@ services:
       retries: 12
       start_period: 30s
 
+  web-app:
+    build: web-app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      traceability-service:
+        condition: service_healthy
+      compliance-audit-service:
+        condition: service_healthy
+      fiscal-integration-service:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+
 configs:
   # Um usuário por serviço, dono apenas do próprio schema. Roda só na criação do volume do PostgreSQL.
   create-service-users:
