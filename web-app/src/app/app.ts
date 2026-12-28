@@ -9,38 +9,44 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       >Ir para o conteúdo</a
     >
     <header>
-      <a class="brand" routerLink="/lotes">
-        <img src="favicon.svg" alt="" width="28" height="28" />
-        AgroTrace ESG
-      </a>
-      <nav aria-label="Principal">
-        <a routerLink="/lotes" routerLinkActive="active" ariaCurrentWhenActive="page">Lotes</a>
-        <a routerLink="/certificados" routerLinkActive="active" ariaCurrentWhenActive="page"
-          >Certificados</a
-        >
-        <a routerLink="/nfe" routerLinkActive="active" ariaCurrentWhenActive="page">NF-e</a>
-      </nav>
+      <div class="bar">
+        <a class="brand" routerLink="/lotes">
+          <img src="favicon.svg" alt="" width="24" height="24" />
+          AgroTrace ESG
+        </a>
+        <nav aria-label="Principal">
+          <a routerLink="/lotes" routerLinkActive="active" ariaCurrentWhenActive="page">Lotes</a>
+          <a routerLink="/certificados" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Certificados</a
+          >
+          <a routerLink="/nfe" routerLinkActive="active" ariaCurrentWhenActive="page">NF-e</a>
+        </nav>
+      </div>
     </header>
     <main #main id="conteudo" tabindex="-1"><router-outlet /></main>
   `,
   styles: `
     header {
+      border-bottom: 1px solid var(--line);
+    }
+    .bar {
       display: flex;
       flex-wrap: wrap;
       align-items: stretch;
-      gap: 0 2rem;
+      gap: 0 2.5rem;
+      max-width: 80rem;
+      margin: 0 auto;
       padding: 0 1.5rem;
-      border-bottom: 1px solid var(--line);
-      background: var(--surface);
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.625rem;
+      gap: 0.5rem;
       padding: 0.75rem 0;
       color: var(--ink);
-      font-size: 1.0625rem;
-      font-weight: 700;
+      font-size: 1.125rem;
+      font-stretch: 82%;
+      font-weight: 600;
       text-decoration: none;
     }
     nav {
@@ -50,10 +56,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     nav a {
       display: flex;
       align-items: center;
-      min-height: 2.75rem;
+      min-height: 3.5rem;
       border-block: 2px solid transparent;
       color: var(--ink-soft);
-      font-weight: 550;
+      font-weight: 400;
       text-decoration: none;
     }
     nav a:hover {
@@ -74,7 +80,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       left: 1rem;
       top: 0.5rem;
       padding: 0.5rem;
-      background: var(--surface);
+      background: var(--page);
     }
   `,
 })

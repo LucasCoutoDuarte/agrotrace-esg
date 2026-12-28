@@ -4,11 +4,13 @@ import { RouterLink } from '@angular/router';
 import { Api, errorMessage } from '../core/api';
 import { LOT_STATUS } from '../core/labels';
 import { Lot } from '../core/models';
-import { Tag } from '../shared/tag';
+
+/** Acima disso a coluna em miniatura passaria da altura da linha. */
+const MAX_LAYERS = 10;
 
 @Component({
   selector: 'app-lots-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, Tag],
+  imports: [DatePipe, DecimalPipe, RouterLink],
   template: `
     <section class="page">
       <div class="page-head">
@@ -26,7 +28,7 @@ import { Tag } from '../shared/tag';
       } @else if (!lots()) {
         <div class="skeleton" role="status" aria-label="Carregando lotes"></div>
       } @else if (lots()!.length === 0) {
-        <div class="panel empty">
+        <div class="empty">
           <h2>Comece pelo primeiro lote</h2>
           <p>
             Informe a propriedade, o CAR, a cultura e a safra. Depois registre cada etapa e
@@ -35,16 +37,15 @@ import { Tag } from '../shared/tag';
           <a class="button" routerLink="/lotes/novo">Criar lote</a>
         </div>
       } @else {
-        <div class="panel table">
+        <div class="table">
           <table>
             <thead>
               <tr>
                 <th scope="col">Propriedade</th>
-                <th scope="col">Cultura e safra</th>
                 <th scope="col">Situação</th>
                 <th scope="col" class="number">Colheita (kg)</th>
-                <th scope="col" class="number">Eventos</th>
-                <th scope="col">Último registro</th>
+                <th scope="col">Eventos</th>
+                <th scope="col" class="number">Último registro</th>
               </tr>
             </thead>
             <tbody>
@@ -52,16 +53,27 @@ import { Tag } from '../shared/tag';
                 <tr>
                   <th scope="row">
                     <a [routerLink]="['/lotes', lot.lotId]">{{ lot.propertyName }}</a>
+                    <span class="muted">{{ lot.crop }}, {{ lot.season }}</span>
                   </th>
-                  <td>{{ lot.crop }}, {{ lot.season }}</td>
-                  <td>
-                    <app-tag>{{ status[lot.status] }}</app-tag>
-                  </td>
+                  <td>{{ status[lot.status] }}</td>
                   <td class="number">
-                    {{ lot.harvestedKg === null ? 'Não colhido' : (lot.harvestedKg | number) }}
+                    @if (lot.harvestedKg === null) {
+                      <span class="muted">Não colhido</span>
+                    } @else {
+                      {{ lot.harvestedKg | number }}
+                    }
                   </td>
-                  <td class="number">{{ lot.version }}</td>
-                  <td>{{ lot.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>
+                    <div class="depth">
+                      <span class="column" aria-hidden="true">
+                        @for (layer of layers(lot); track layer) {
+                          <i></i>
+                        }
+                      </span>
+                      {{ lot.version }}
+                    </div>
+                  </td>
+                  <td class="number">{{ lot.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
                 </tr>
               }
             </tbody>
@@ -72,7 +84,6 @@ import { Tag } from '../shared/tag';
   `,
   styles: `
     .table {
-      padding: 0;
       overflow-x: auto;
     }
     table {
@@ -82,32 +93,68 @@ import { Tag } from '../shared/tag';
     }
     th,
     td {
-      padding: 0.75rem 1rem;
+      padding: 0 24px 0 0;
+      font-weight: 400;
       text-align: left;
       white-space: nowrap;
     }
+    th:last-child,
+    td:last-child {
+      padding-right: 0;
+    }
     thead th {
+      height: 40px;
       color: var(--ink-soft);
       font-size: 0.875rem;
-      font-weight: 550;
     }
     tbody tr {
+      height: 80px;
       border-top: 1px solid var(--line);
+      transition: background-color 150ms var(--ease);
     }
     tbody tr:hover {
-      background: var(--soil-tint);
+      background: var(--raised);
+    }
+    tbody a {
+      display: block;
+      color: var(--ink);
+      font-size: 1.25rem;
+      font-stretch: 82%;
+      font-weight: 500;
+      text-decoration: none;
+    }
+    tbody a:hover {
+      color: var(--soil);
+      text-decoration: underline;
     }
     .number {
       text-align: right;
     }
+    .depth {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      line-height: 1;
+    }
+    .column {
+      display: grid;
+      gap: 1px;
+      width: 32px;
+    }
+    .column i {
+      height: 4px;
+      background: var(--soil);
+    }
     .empty {
       display: grid;
       justify-items: start;
-      gap: 0.75rem;
-      padding: 2rem;
+      gap: 12px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
     }
     .empty p {
       max-width: 60ch;
+      margin-bottom: 8px;
     }
   `,
 })
@@ -121,5 +168,9 @@ export class LotsPage {
       .lots()
       .then((lots) => this.lots.set(lots))
       .catch((error) => this.error.set(errorMessage(error)));
+  }
+
+  protected layers(lot: Lot): number[] {
+    return Array.from({ length: Math.min(lot.version, MAX_LAYERS) }, (_, i) => i);
   }
 }

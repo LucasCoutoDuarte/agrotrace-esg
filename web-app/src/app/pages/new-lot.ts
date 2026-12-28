@@ -3,34 +3,55 @@ import { Router } from '@angular/router';
 import { Api, errorMessage } from '../core/api';
 import { LOT_CREATED } from '../core/event-definitions';
 import { EventForm, EventSubmission } from '../shared/event-form';
+import { SoilLayer } from '../shared/soil-layer';
 
 @Component({
   selector: 'app-new-lot-page',
-  imports: [EventForm],
+  imports: [EventForm, SoilLayer],
   template: `
-    <section class="page page-narrow">
+    <section class="page">
       <div class="page-head">
         <div>
           <h1>Criar lote</h1>
           <p class="muted">
-            Este é o primeiro evento da trilha. Depois de gravado, ele não pode ser alterado.
+            Esta é a primeira camada da trilha. Depois de gravada, ela não pode ser alterada.
           </p>
         </div>
       </div>
-      <div class="panel">
-        <app-event-form
-          [definition]="definition"
-          submitLabel="Criar lote"
-          [busy]="busy()"
-          (submitted)="create($event)"
-        />
-        @if (error(); as message) {
-          <p class="notice bad result" role="alert">{{ message }}</p>
-        }
+      <div class="layer">
+        <div class="soil"><app-soil-layer [eventType]="definition.type" /></div>
+        <div>
+          <app-event-form
+            [definition]="definition"
+            submitLabel="Criar lote"
+            [busy]="busy()"
+            (submitted)="create($event)"
+          />
+          @if (error(); as message) {
+            <p class="notice bad result" role="alert">{{ message }}</p>
+          }
+        </div>
       </div>
     </section>
   `,
   styles: `
+    .layer {
+      display: grid;
+      grid-template-columns: 144px minmax(0, 44rem);
+      gap: 40px;
+    }
+    .soil {
+      position: relative;
+      margin: 8px 0;
+    }
+    @media (max-width: 40rem) {
+      .layer {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .soil {
+        height: 48px;
+      }
+    }
     .result {
       margin-top: 1rem;
     }

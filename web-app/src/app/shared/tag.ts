@@ -10,9 +10,9 @@ import { Tone } from '../core/labels';
       display: inline-block;
       padding: 0.125rem 0.5rem;
       border-radius: 4px;
-      background: var(--line);
+      background: var(--raised);
       font-size: 0.875rem;
-      font-weight: 600;
+      font-weight: 500;
       white-space: nowrap;
     }
     :host(.ok) {

@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { Api, errorMessage } from '../core/api';
 import { ComplianceSync } from '../core/compliance-sync';
 import { EVENT_DEFINITIONS } from '../core/event-definitions';
+import { breakReason, groupKey, ruleDetail } from '../core/format';
 import { ESG_RULES, LOT_STATUS, NFE_STATUS } from '../core/labels';
 import {
   Certificate,
@@ -44,6 +45,8 @@ export class LotPage {
   protected readonly definitions = EVENT_DEFINITIONS;
   protected readonly status = LOT_STATUS;
   protected readonly nfeStatus = NFE_STATUS;
+  protected readonly groupKey = groupKey;
+  protected readonly breakReason = breakReason;
 
   protected readonly timeline = signal<Timeline | null>(null);
   protected readonly report = signal<ComplianceReport | null>(null);
@@ -75,7 +78,7 @@ export class LotPage {
         rule,
         label: ESG_RULES[rule],
         satisfied: result?.satisfied ?? false,
-        detail: result?.detail,
+        detail: result && ruleDetail(result),
       };
     });
   });

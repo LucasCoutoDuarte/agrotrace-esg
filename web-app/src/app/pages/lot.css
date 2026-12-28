@@ -1,13 +1,37 @@
+.lot-head {
+  margin-bottom: 40px;
+}
+
+.lot-head dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin-top: 20px;
+}
+
+.lot-head dt {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.lot-head dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.lot-head .mono {
+  line-height: 1.5rem;
+}
+
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 23rem;
+  grid-template-columns: minmax(0, 1fr) 22rem;
   align-items: start;
-  gap: 1.5rem;
+  gap: 48px;
 }
 
 .trail {
   display: grid;
-  gap: 1.5rem;
+  gap: 48px;
 }
 
 .panel-head {
@@ -15,33 +39,54 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.record {
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
 }
 
 .type {
   max-width: 22rem;
-  margin: 1rem 0;
+  margin: 16px 0 20px;
 }
 
 .result {
-  margin-top: 1rem;
+  margin-top: 16px;
+}
+
+aside {
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.score {
+  display: block;
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 2.25rem;
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums;
+  line-height: 2.5rem;
 }
 
 .rules {
   display: grid;
-  gap: 0.875rem;
-  margin: 1rem 0 1.25rem;
+  gap: 16px;
+  margin: 24px 0;
   list-style: none;
 }
 
 .rules li {
   display: flex;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .rules app-icon {
-  margin-top: 0.125rem;
+  margin-top: 3px;
   color: var(--warn);
 }
 
@@ -50,35 +95,29 @@
 }
 
 .rules strong {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .rules p {
   font-size: 0.875rem;
-  overflow-wrap: anywhere;
+  line-height: 1.25rem;
 }
 
 .step {
   display: grid;
   justify-items: start;
-  gap: 0.625rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-strong);
 }
 
 .step + .step {
-  margin-top: 1rem;
+  margin-top: 24px;
 }
 
 .step h3 {
   font-size: 1rem;
-  font-weight: 650;
-}
-
-.lot-facts {
-  grid-template-columns: 1fr 1fr;
-  margin-top: 1.25rem;
-  padding: 0 1.25rem;
+  font-weight: 500;
 }
 
 .visually-hidden {

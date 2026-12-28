@@ -6,7 +6,7 @@
 
 O AgroTrace ESG registra cada etapa da safra em uma trilha que acusa qualquer alteração, avalia o lote por regras ambientais e trabalhistas e emite um certificado que qualquer pessoa com o código pode conferir.
 
-![Trilha do lote no painel, com os eventos encadeados por hash e os cinco requisitos ESG atendidos](docs/images/trilha-do-lote.png)
+![Trilha do lote desenhada como um perfil de solo, com uma camada por evento, ao lado dos cinco requisitos ESG atendidos](docs/images/trilha-do-lote.png)
 
 **Back-end:** Java 21, Spring Boot 3.5, PostgreSQL 16, RabbitMQ 3, Flyway<br>
 **Front-end:** Angular 22, TypeScript<br>
@@ -36,17 +36,21 @@ Para receber o certificado, o lote precisa atender a cinco requisitos:
 
 ## A plataforma em uso
 
+O painel mostra a trilha como um **perfil de solo**, o corte que o agrônomo abre no campo: cada evento é uma camada, apoiada no hash da camada de baixo.
+
 ### Um registro alterado não passa despercebido
 
-Nesta tela, a colheita foi mudada de 48.000 para 58.000 kg direto no banco, com a proteção da tabela desligada, como faria um administrador mal-intencionado. A verificação recalculou os hashes e apontou o evento.
+Nesta tela, a colheita foi mudada de 48.000 para 58.000 kg direto no banco, com a proteção da tabela desligada, como faria um administrador mal-intencionado. A verificação recalculou os hashes, apontou o evento e a camada apareceu deslocada, com uma fenda.
 
-![Evento de colheita destacado como adulterado, com o elo da cadeia rompido](docs/images/adulteracao-detectada.png)
+![Camada da colheita deslocada e com uma fenda, no evento em que a cadeia se rompe](docs/images/adulteracao-detectada.png)
 
 ### Todos os lotes em uma lista
 
 ![Lista de lotes com cultura, situação, colheita e número de eventos](docs/images/lotes.png)
 
 ### Certificado conferível pelo código
+
+A trama do topo é desenhada a partir do hash de verificação, então certificados diferentes têm desenhos diferentes. Se o certificado é revogado, ela perde a cor.
 
 <img src="docs/images/certificado.png" alt="Certificado válido com os requisitos atendidos e o hash de verificação" width="720">
 
@@ -290,7 +294,7 @@ Requisitos: JDK 21 e Node 24.
 
 ```bash
 ./mvnw clean test                              # 117 testes dos serviços
-cd web-app && npm ci && npm test -- --watch=false    # 20 testes do painel
+cd web-app && npm ci && npm test -- --watch=false    # 29 testes do painel
 ```
 
 Os testes de integração rodam no H2 e, quando possível, também no PostgreSQL 16. Com Docker ativo, o Testcontainers cria o banco. Sem Docker, aponte para um servidor descartável com `TEST_POSTGRES_URL`, `TEST_POSTGRES_USER` e `TEST_POSTGRES_PASSWORD`; sem nenhum dos dois, os testes de PostgreSQL aparecem como ignorados.

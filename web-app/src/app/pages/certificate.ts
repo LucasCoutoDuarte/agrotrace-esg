@@ -1,9 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Actor } from '../core/actor';
 import { Api, errorMessage, isNotFound } from '../core/api';
+import { ruleDetail } from '../core/format';
+import { GUILLOCHE_HEIGHT, GUILLOCHE_WIDTH, guilloche } from '../core/guilloche';
 import { ESG_RULES } from '../core/labels';
 import { Certificate } from '../core/models';
 import { Icon } from '../shared/icon';
@@ -22,6 +24,9 @@ export class CertificatePage {
   readonly code = input<string>();
 
   protected readonly rules = ESG_RULES;
+  protected readonly ruleDetail = ruleDetail;
+  protected readonly weaveBox = `0 0 ${GUILLOCHE_WIDTH} ${GUILLOCHE_HEIGHT}`;
+  protected readonly weave = computed(() => guilloche(this.certificate()?.verificationHash ?? ''));
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly searchForm = new FormGroup({ code: this.search });
   protected readonly revocation = new FormGroup({

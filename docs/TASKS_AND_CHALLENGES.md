@@ -127,9 +127,9 @@ Registro das principais tasks do AgroTrace ESG e das dificuldades encontradas ao
 #### 14. Painel em Angular
 
 - **Objetivo:** permitir o fluxo completo, do lote ao certificado, sem usar a API diretamente.
-- **Arquivos-chave:** `event-definitions.ts`, `event-form.ts`, `event-chain.ts`, `compliance-sync.ts`, `nginx.conf`.
-- **Decisão de implementação:** um único formulário é gerado a partir da definição de cada evento, que espelha `shared-contracts`. Como a conformidade recebe os eventos pelo RabbitMQ, `ComplianceSync` reavalia o lote até alcançar a versão gravada, com limite de tentativas. O nginx entrega o painel e repassa as APIs na mesma origem, o que dispensa CORS. O painel exigiu dois endpoints de leitura: a lista de lotes e os certificados de um lote.
-- **Como foi testada:** 20 testes no Vitest e o fluxo completo em um navegador real, com PostgreSQL e RabbitMQ, incluindo revogação e adulteração direta no banco.
+- **Arquivos-chave:** `event-definitions.ts`, `event-form.ts`, `event-chain.ts`, `soil.ts`, `guilloche.ts`, `compliance-sync.ts`, `nginx.conf`.
+- **Decisão de implementação:** um único formulário é gerado a partir da definição de cada evento, que espelha `shared-contracts`. Como a conformidade recebe os eventos pelo RabbitMQ, `ComplianceSync` reavalia o lote até alcançar a versão gravada, com limite de tentativas. O nginx entrega o painel e repassa as APIs na mesma origem, o que dispensa CORS. A trilha é desenhada em SVG como um perfil de solo, com textura por tipo de evento e semente fixa, e a trama do certificado sai dos bytes do hash de verificação. O painel exigiu dois endpoints de leitura: a lista de lotes e os certificados de um lote.
+- **Como foi testada:** 29 testes no Vitest e o fluxo completo em um navegador real, com PostgreSQL e RabbitMQ, incluindo revogação e adulteração direta no banco.
 
 ## Principais dificuldades na criação
 
